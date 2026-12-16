@@ -2,7 +2,10 @@ package com.jpolanco.franchiseapi.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -228,5 +231,27 @@ class FranchiseControllerTest {
 				.andExpect(jsonPath("$.message")
 						.value("Ya existe un producto con el nombre 'Café' en esta sucursal"))
 				.andExpect(jsonPath("$.path").value("/api/franchises/franchise-1/branches/branch-1/products"));
+	}
+
+	@Test
+	void deleteProduct_ReturnsNoContent() throws Exception {
+		doNothing().when(franchiseService).deleteProduct("franchise-1", "branch-1", "product-1");
+
+		mockMvc.perform(delete("/api/franchises/franchise-1/branches/branch-1/products/product-1"))
+				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	void deleteProduct_WhenProductMissing_ReturnsNotFound() throws Exception {
+		doThrow(new ResourceNotFoundException("No se encontró el producto con id 'missing'"))
+				.when(franchiseService).deleteProduct("franchise-1", "branch-1", "missing");
+
+		mockMvc.perform(delete("/api/franchises/franchise-1/branches/branch-1/products/missing"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404))
+				.andExpect(jsonPath("$.error").value("Not Found"))
+				.andExpect(jsonPath("$.message").value("No se encontró el producto con id 'missing'"))
+				.andExpect(jsonPath("$.path")
+						.value("/api/franchises/franchise-1/branches/branch-1/products/missing"));
 	}
 }

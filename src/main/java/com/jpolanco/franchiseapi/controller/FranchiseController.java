@@ -2,6 +2,7 @@ package com.jpolanco.franchiseapi.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -50,5 +51,14 @@ public class FranchiseController {
 			@Valid @RequestBody CreateProductRequest request) {
 		ProductResponse response = franchiseService.addProduct(franchiseId, branchId, request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(response);
+	}
+
+	@DeleteMapping("/{franchiseId}/branches/{branchId}/products/{productId}")
+	public ResponseEntity<Void> deleteProduct(
+			@PathVariable String franchiseId,
+			@PathVariable String branchId,
+			@PathVariable String productId) {
+		franchiseService.deleteProduct(franchiseId, branchId, productId);
+		return ResponseEntity.noContent().build();
 	}
 }

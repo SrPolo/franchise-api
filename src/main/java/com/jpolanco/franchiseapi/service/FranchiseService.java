@@ -99,6 +99,26 @@ public class FranchiseService {
 		return toProductResponse(product);
 	}
 
+	public void deleteProduct(String franchiseId, String branchId, String productId) {
+		Franchise franchise = franchiseRepository.findById(franchiseId)
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la franquicia con id '" + franchiseId + "'"));
+
+		Branch branch = franchise.getBranches().stream()
+				.filter(b -> b.getId().equals(branchId))
+				.findFirst()
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la sucursal con id '" + branchId + "'"));
+
+		boolean removed = branch.getProducts().removeIf(product -> product.getId().equals(productId));
+		if (!removed) {
+			throw new ResourceNotFoundException(
+					"No se encontró el producto con id '" + productId + "'");
+		}
+
+		franchiseRepository.save(franchise);
+	}
+
 	private FranchiseResponse toFranchiseResponse(Franchise franchise) {
 		List<BranchResponse> branches = franchise.getBranches() == null
 				? List.of()

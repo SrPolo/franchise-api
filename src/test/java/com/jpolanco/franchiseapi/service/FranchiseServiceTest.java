@@ -193,4 +193,55 @@ class FranchiseServiceTest {
 
 		verify(franchiseRepository, never()).save(any());
 	}
+
+	@Test
+	void deleteProduct_removesProductAndPersists() {
+		Product product = new Product("product-1", "Café", 10);
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>(List.of(product)));
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+		when(franchiseRepository.save(any(Franchise.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		franchiseService.deleteProduct("franchise-1", "branch-1", "product-1");
+
+		ArgumentCaptor<Franchise> captor = ArgumentCaptor.forClass(Franchise.class);
+		verify(franchiseRepository).save(captor.capture());
+		assertThat(captor.getValue().getBranches().getFirst().getProducts()).isEmpty();
+	}
+
+	@Test
+	void deleteProduct_WhenFranchiseMissing_ThrowsResourceNotFoundException() {
+		when(franchiseRepository.findById("missing")).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> franchiseService.deleteProduct("missing", "branch-1", "product-1"))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void deleteProduct_WhenBranchMissing_ThrowsResourceNotFoundException() {
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>());
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		assertThatThrownBy(() -> franchiseService.deleteProduct("franchise-1", "missing-branch", "product-1"))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing-branch");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void deleteProduct_WhenProductMissing_ThrowsResourceNotFoundException() {
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>());
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		assertThatThrownBy(() -> franchiseService.deleteProduct("franchise-1", "branch-1", "missing-product"))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing-product");
+
+		verify(franchiseRepository, never()).save(any());
+	}
 }
