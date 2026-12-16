@@ -25,6 +25,7 @@ import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
+import com.jpolanco.franchiseapi.dto.response.TopStockProductResponse;
 import com.jpolanco.franchiseapi.exception.DuplicateNameException;
 import com.jpolanco.franchiseapi.exception.ResourceNotFoundException;
 import com.jpolanco.franchiseapi.model.Branch;
@@ -316,5 +317,103 @@ class FranchiseServiceTest {
 				.hasMessageContaining("missing-product");
 
 		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void getTopStockProducts_returnsTopProductForSingleBranch() {
+		Product low = new Product("product-1", "Té", 5);
+		Product high = new Product("product-2", "Café", 40);
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>(List.of(low, high)));
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		List<TopStockProductResponse> response = franchiseService.getTopStockProducts("franchise-1");
+
+		assertThat(response).hasSize(1);
+		assertThat(response.getFirst().getBranchId()).isEqualTo("branch-1");
+		assertThat(response.getFirst().getBranchName()).isEqualTo("Centro");
+		assertThat(response.getFirst().getProductId()).isEqualTo("product-2");
+		assertThat(response.getFirst().getProductName()).isEqualTo("Café");
+		assertThat(response.getFirst().getStock()).isEqualTo(40);
+	}
+
+	@Test
+	void getTopStockProducts_returnsTopProductPerBranch() {
+		Branch centro = new Branch(
+				"branch-1",
+				"Centro",
+				new ArrayList<>(List.of(
+						new Product("product-1", "Café", 40),
+						new Product("product-2", "Té", 10))));
+		Branch norte = new Branch(
+				"branch-2",
+				"Norte",
+				new ArrayList<>(List.of(
+						new Product("product-3", "Gaseosa", 15),
+						new Product("product-4", "Agua", 25))));
+		Franchise franchise = new Franchise(
+				"franchise-1", "Nequi", new ArrayList<>(List.of(centro, norte)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		List<TopStockProductResponse> response = franchiseService.getTopStockProducts("franchise-1");
+
+		assertThat(response).hasSize(2);
+		assertThat(response.get(0).getBranchName()).isEqualTo("Centro");
+		assertThat(response.get(0).getProductName()).isEqualTo("Café");
+		assertThat(response.get(0).getStock()).isEqualTo(40);
+		assertThat(response.get(1).getBranchName()).isEqualTo("Norte");
+		assertThat(response.get(1).getProductName()).isEqualTo("Agua");
+		assertThat(response.get(1).getStock()).isEqualTo(25);
+	}
+
+	@Test
+	void getTopStockProducts_skipsEmptyBranches() {
+		Branch withProducts = new Branch(
+				"branch-1",
+				"Centro",
+				new ArrayList<>(List.of(new Product("product-1", "Café", 40))));
+		Branch empty = new Branch("branch-2", "Norte", new ArrayList<>());
+		Franchise franchise = new Franchise(
+				"franchise-1", "Nequi", new ArrayList<>(List.of(withProducts, empty)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		List<TopStockProductResponse> response = franchiseService.getTopStockProducts("franchise-1");
+
+		assertThat(response).hasSize(1);
+		assertThat(response.getFirst().getBranchName()).isEqualTo("Centro");
+	}
+
+	@Test
+	void getTopStockProducts_WhenTie_ReturnsFirstProductInOrder() {
+		Product first = new Product("product-1", "Café", 20);
+		Product second = new Product("product-2", "Té", 20);
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>(List.of(first, second)));
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		List<TopStockProductResponse> response = franchiseService.getTopStockProducts("franchise-1");
+
+		assertThat(response).hasSize(1);
+		assertThat(response.getFirst().getProductId()).isEqualTo("product-1");
+		assertThat(response.getFirst().getProductName()).isEqualTo("Café");
+	}
+
+	@Test
+	void getTopStockProducts_WhenNoBranches_ReturnsEmptyList() {
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>());
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		List<TopStockProductResponse> response = franchiseService.getTopStockProducts("franchise-1");
+
+		assertThat(response).isEmpty();
+	}
+
+	@Test
+	void getTopStockProducts_WhenFranchiseMissing_ThrowsResourceNotFoundException() {
+		when(franchiseRepository.findById("missing")).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> franchiseService.getTopStockProducts("missing"))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing");
 	}
 }

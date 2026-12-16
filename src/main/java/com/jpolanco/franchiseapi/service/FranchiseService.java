@@ -1,8 +1,10 @@
 package com.jpolanco.franchiseapi.service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 
@@ -13,6 +15,7 @@ import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
+import com.jpolanco.franchiseapi.dto.response.TopStockProductResponse;
 import com.jpolanco.franchiseapi.exception.DuplicateNameException;
 import com.jpolanco.franchiseapi.exception.ResourceNotFoundException;
 import com.jpolanco.franchiseapi.model.Branch;
@@ -142,6 +145,33 @@ public class FranchiseService {
 		franchiseRepository.save(franchise);
 
 		return toProductResponse(product);
+	}
+
+	public List<TopStockProductResponse> getTopStockProducts(String franchiseId) {
+		Franchise franchise = franchiseRepository.findById(franchiseId)
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la franquicia con id '" + franchiseId + "'"));
+
+		if (franchise.getBranches() == null) {
+			return List.of();
+		}
+
+		return franchise.getBranches().stream()
+				.flatMap(branch -> {
+					if (branch.getProducts() == null) {
+						return Stream.empty();
+					}
+					return branch.getProducts().stream()
+							.max(Comparator.comparingInt(Product::getStock))
+							.map(product -> new TopStockProductResponse(
+									branch.getId(),
+									branch.getName(),
+									product.getId(),
+									product.getName(),
+									product.getStock()))
+							.stream();
+				})
+				.toList();
 	}
 
 	private FranchiseResponse toFranchiseResponse(Franchise franchise) {

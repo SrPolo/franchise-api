@@ -1,8 +1,11 @@
 package com.jpolanco.franchiseapi.controller;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,6 +20,7 @@ import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
+import com.jpolanco.franchiseapi.dto.response.TopStockProductResponse;
 import com.jpolanco.franchiseapi.service.FranchiseService;
 
 import jakarta.validation.Valid;
@@ -71,6 +75,13 @@ public class FranchiseController {
 			@PathVariable String productId,
 			@Valid @RequestBody UpdateStockRequest request) {
 		ProductResponse response = franchiseService.updateStock(franchiseId, branchId, productId, request);
+		return ResponseEntity.ok(response);
+	}
+
+	@GetMapping("/{franchiseId}/top-stock-products")
+	public ResponseEntity<List<TopStockProductResponse>> getTopStockProducts(
+			@PathVariable String franchiseId) {
+		List<TopStockProductResponse> response = franchiseService.getTopStockProducts(franchiseId);
 		return ResponseEntity.ok(response);
 	}
 }

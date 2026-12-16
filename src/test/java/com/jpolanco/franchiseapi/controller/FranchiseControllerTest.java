@@ -6,6 +6,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,6 +28,7 @@ import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
+import com.jpolanco.franchiseapi.dto.response.TopStockProductResponse;
 import com.jpolanco.franchiseapi.exception.DuplicateNameException;
 import com.jpolanco.franchiseapi.exception.ResourceNotFoundException;
 import com.jpolanco.franchiseapi.service.FranchiseService;
@@ -306,5 +308,40 @@ class FranchiseControllerTest {
 				.andExpect(jsonPath("$.message").value("No se encontró el producto con id 'missing'"))
 				.andExpect(jsonPath("$.path")
 						.value("/api/franchises/franchise-1/branches/branch-1/products/missing/stock"));
+	}
+
+	@Test
+	void getTopStockProducts_ReturnsOk() throws Exception {
+		when(franchiseService.getTopStockProducts("franchise-1"))
+				.thenReturn(List.of(
+						new TopStockProductResponse("branch-1", "Centro", "product-1", "Café", 40),
+						new TopStockProductResponse("branch-2", "Norte", "product-2", "Agua", 25)));
+
+		mockMvc.perform(get("/api/franchises/franchise-1/top-stock-products"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$").isArray())
+				.andExpect(jsonPath("$[0].branchId").value("branch-1"))
+				.andExpect(jsonPath("$[0].branchName").value("Centro"))
+				.andExpect(jsonPath("$[0].productId").value("product-1"))
+				.andExpect(jsonPath("$[0].productName").value("Café"))
+				.andExpect(jsonPath("$[0].stock").value(40))
+				.andExpect(jsonPath("$[1].branchId").value("branch-2"))
+				.andExpect(jsonPath("$[1].branchName").value("Norte"))
+				.andExpect(jsonPath("$[1].productId").value("product-2"))
+				.andExpect(jsonPath("$[1].productName").value("Agua"))
+				.andExpect(jsonPath("$[1].stock").value(25));
+	}
+
+	@Test
+	void getTopStockProducts_WhenFranchiseMissing_ReturnsNotFound() throws Exception {
+		when(franchiseService.getTopStockProducts("missing"))
+				.thenThrow(new ResourceNotFoundException("No se encontró la franquicia con id 'missing'"));
+
+		mockMvc.perform(get("/api/franchises/missing/top-stock-products"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404))
+				.andExpect(jsonPath("$.error").value("Not Found"))
+				.andExpect(jsonPath("$.message").value("No se encontró la franquicia con id 'missing'"))
+				.andExpect(jsonPath("$.path").value("/api/franchises/missing/top-stock-products"));
 	}
 }
