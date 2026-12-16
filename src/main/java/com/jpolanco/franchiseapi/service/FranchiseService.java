@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
+import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
@@ -117,6 +118,30 @@ public class FranchiseService {
 		}
 
 		franchiseRepository.save(franchise);
+	}
+
+	public ProductResponse updateStock(
+			String franchiseId, String branchId, String productId, UpdateStockRequest request) {
+		Franchise franchise = franchiseRepository.findById(franchiseId)
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la franquicia con id '" + franchiseId + "'"));
+
+		Branch branch = franchise.getBranches().stream()
+				.filter(b -> b.getId().equals(branchId))
+				.findFirst()
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la sucursal con id '" + branchId + "'"));
+
+		Product product = branch.getProducts().stream()
+				.filter(p -> p.getId().equals(productId))
+				.findFirst()
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró el producto con id '" + productId + "'"));
+
+		product.setStock(request.getStock());
+		franchiseRepository.save(franchise);
+
+		return toProductResponse(product);
 	}
 
 	private FranchiseResponse toFranchiseResponse(Franchise franchise) {

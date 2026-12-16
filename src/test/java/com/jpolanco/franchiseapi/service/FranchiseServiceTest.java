@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
+import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
@@ -239,6 +240,78 @@ class FranchiseServiceTest {
 		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
 
 		assertThatThrownBy(() -> franchiseService.deleteProduct("franchise-1", "branch-1", "missing-product"))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing-product");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void updateStock_updatesStockAndReturnsResponse() {
+		Product product = new Product("product-1", "Café", 10);
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>(List.of(product)));
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+		when(franchiseRepository.save(any(Franchise.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		ProductResponse response = franchiseService.updateStock(
+				"franchise-1",
+				"branch-1",
+				"product-1",
+				new UpdateStockRequest(25));
+
+		assertThat(response.getId()).isEqualTo("product-1");
+		assertThat(response.getName()).isEqualTo("Café");
+		assertThat(response.getStock()).isEqualTo(25);
+
+		ArgumentCaptor<Franchise> captor = ArgumentCaptor.forClass(Franchise.class);
+		verify(franchiseRepository).save(captor.capture());
+		assertThat(captor.getValue().getBranches().getFirst().getProducts().getFirst().getStock())
+				.isEqualTo(25);
+	}
+
+	@Test
+	void updateStock_WhenFranchiseMissing_ThrowsResourceNotFoundException() {
+		when(franchiseRepository.findById("missing")).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> franchiseService.updateStock(
+						"missing",
+						"branch-1",
+						"product-1",
+						new UpdateStockRequest(25)))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void updateStock_WhenBranchMissing_ThrowsResourceNotFoundException() {
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>());
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		assertThatThrownBy(() -> franchiseService.updateStock(
+						"franchise-1",
+						"missing-branch",
+						"product-1",
+						new UpdateStockRequest(25)))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing-branch");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void updateStock_WhenProductMissing_ThrowsResourceNotFoundException() {
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>());
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		assertThatThrownBy(() -> franchiseService.updateStock(
+						"franchise-1",
+						"branch-1",
+						"missing-product",
+						new UpdateStockRequest(25)))
 				.isInstanceOf(ResourceNotFoundException.class)
 				.hasMessageContaining("missing-product");
 

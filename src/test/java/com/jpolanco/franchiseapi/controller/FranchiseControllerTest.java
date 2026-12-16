@@ -6,6 +6,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -22,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
+import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
@@ -253,5 +255,56 @@ class FranchiseControllerTest {
 				.andExpect(jsonPath("$.message").value("No se encontró el producto con id 'missing'"))
 				.andExpect(jsonPath("$.path")
 						.value("/api/franchises/franchise-1/branches/branch-1/products/missing"));
+	}
+
+	@Test
+	void updateStock_ReturnsOk() throws Exception {
+		when(franchiseService.updateStock(
+						eq("franchise-1"), eq("branch-1"), eq("product-1"), any(UpdateStockRequest.class)))
+				.thenReturn(new ProductResponse("product-1", "Café", 25));
+
+		mockMvc.perform(patch("/api/franchises/franchise-1/branches/branch-1/products/product-1/stock")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "stock": 25 }
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value("product-1"))
+				.andExpect(jsonPath("$.name").value("Café"))
+				.andExpect(jsonPath("$.stock").value(25));
+	}
+
+	@Test
+	void updateStock_WhenStockNegative_ReturnsBadRequest() throws Exception {
+		mockMvc.perform(patch("/api/franchises/franchise-1/branches/branch-1/products/product-1/stock")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "stock": -1 }
+								"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.error").value("Bad Request"))
+				.andExpect(jsonPath("$.path")
+						.value("/api/franchises/franchise-1/branches/branch-1/products/product-1/stock"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("stock"));
+	}
+
+	@Test
+	void updateStock_WhenProductMissing_ReturnsNotFound() throws Exception {
+		when(franchiseService.updateStock(
+						eq("franchise-1"), eq("branch-1"), eq("missing"), any(UpdateStockRequest.class)))
+				.thenThrow(new ResourceNotFoundException("No se encontró el producto con id 'missing'"));
+
+		mockMvc.perform(patch("/api/franchises/franchise-1/branches/branch-1/products/missing/stock")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "stock": 25 }
+								"""))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404))
+				.andExpect(jsonPath("$.error").value("Not Found"))
+				.andExpect(jsonPath("$.message").value("No se encontró el producto con id 'missing'"))
+				.andExpect(jsonPath("$.path")
+						.value("/api/franchises/franchise-1/branches/branch-1/products/missing/stock"));
 	}
 }

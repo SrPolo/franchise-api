@@ -3,6 +3,7 @@ package com.jpolanco.franchiseapi.controller;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
+import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
@@ -60,5 +62,15 @@ public class FranchiseController {
 			@PathVariable String productId) {
 		franchiseService.deleteProduct(franchiseId, branchId, productId);
 		return ResponseEntity.noContent().build();
+	}
+
+	@PatchMapping("/{franchiseId}/branches/{branchId}/products/{productId}/stock")
+	public ResponseEntity<ProductResponse> updateStock(
+			@PathVariable String franchiseId,
+			@PathVariable String branchId,
+			@PathVariable String productId,
+			@Valid @RequestBody UpdateStockRequest request) {
+		ProductResponse response = franchiseService.updateStock(franchiseId, branchId, productId, request);
+		return ResponseEntity.ok(response);
 	}
 }
