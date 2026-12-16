@@ -10,8 +10,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
+import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
+import com.jpolanco.franchiseapi.dto.response.ProductResponse;
 import com.jpolanco.franchiseapi.service.FranchiseService;
 
 import jakarta.validation.Valid;
@@ -38,6 +40,15 @@ public class FranchiseController {
 			@PathVariable String franchiseId,
 			@Valid @RequestBody CreateBranchRequest request) {
 		BranchResponse response = franchiseService.addBranch(franchiseId, request);
+		return ResponseEntity.status(HttpStatus.CREATED).body(response);
+	}
+
+	@PostMapping("/{franchiseId}/branches/{branchId}/products")
+	public ResponseEntity<ProductResponse> addProduct(
+			@PathVariable String franchiseId,
+			@PathVariable String branchId,
+			@Valid @RequestBody CreateProductRequest request) {
+		ProductResponse response = franchiseService.addProduct(franchiseId, branchId, request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(response);
 	}
 }

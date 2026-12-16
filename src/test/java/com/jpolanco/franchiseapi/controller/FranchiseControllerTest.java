@@ -18,8 +18,10 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
+import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
+import com.jpolanco.franchiseapi.dto.response.ProductResponse;
 import com.jpolanco.franchiseapi.exception.DuplicateNameException;
 import com.jpolanco.franchiseapi.exception.ResourceNotFoundException;
 import com.jpolanco.franchiseapi.service.FranchiseService;
@@ -146,5 +148,85 @@ class FranchiseControllerTest {
 				.andExpect(jsonPath("$.message")
 						.value("Ya existe una sucursal con el nombre 'Centro' en esta franquicia"))
 				.andExpect(jsonPath("$.path").value("/api/franchises/franchise-1/branches"));
+	}
+
+	@Test
+	void addProduct_ReturnsCreated() throws Exception {
+		when(franchiseService.addProduct(eq("franchise-1"), eq("branch-1"), any(CreateProductRequest.class)))
+				.thenReturn(new ProductResponse("product-1", "Café", 10));
+
+		mockMvc.perform(post("/api/franchises/franchise-1/branches/branch-1/products")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Café", "stock": 10 }
+								"""))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.id").value("product-1"))
+				.andExpect(jsonPath("$.name").value("Café"))
+				.andExpect(jsonPath("$.stock").value(10));
+	}
+
+	@Test
+	void addProduct_WhenNameBlank_ReturnsBadRequest() throws Exception {
+		mockMvc.perform(post("/api/franchises/franchise-1/branches/branch-1/products")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "   ", "stock": 10 }
+								"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.error").value("Bad Request"))
+				.andExpect(jsonPath("$.path").value("/api/franchises/franchise-1/branches/branch-1/products"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
+	}
+
+	@Test
+	void addProduct_WhenStockNegative_ReturnsBadRequest() throws Exception {
+		mockMvc.perform(post("/api/franchises/franchise-1/branches/branch-1/products")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Café", "stock": -1 }
+								"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.error").value("Bad Request"))
+				.andExpect(jsonPath("$.path").value("/api/franchises/franchise-1/branches/branch-1/products"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("stock"));
+	}
+
+	@Test
+	void addProduct_WhenBranchMissing_ReturnsNotFound() throws Exception {
+		when(franchiseService.addProduct(eq("franchise-1"), eq("missing"), any(CreateProductRequest.class)))
+				.thenThrow(new ResourceNotFoundException("No se encontró la sucursal con id 'missing'"));
+
+		mockMvc.perform(post("/api/franchises/franchise-1/branches/missing/products")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Café", "stock": 10 }
+								"""))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404))
+				.andExpect(jsonPath("$.error").value("Not Found"))
+				.andExpect(jsonPath("$.message").value("No se encontró la sucursal con id 'missing'"))
+				.andExpect(jsonPath("$.path").value("/api/franchises/franchise-1/branches/missing/products"));
+	}
+
+	@Test
+	void addProduct_WhenNameDuplicated_ReturnsConflict() throws Exception {
+		when(franchiseService.addProduct(eq("franchise-1"), eq("branch-1"), any(CreateProductRequest.class)))
+				.thenThrow(new DuplicateNameException(
+						"Ya existe un producto con el nombre 'Café' en esta sucursal"));
+
+		mockMvc.perform(post("/api/franchises/franchise-1/branches/branch-1/products")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Café", "stock": 10 }
+								"""))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.error").value("Conflict"))
+				.andExpect(jsonPath("$.message")
+						.value("Ya existe un producto con el nombre 'Café' en esta sucursal"))
+				.andExpect(jsonPath("$.path").value("/api/franchises/franchise-1/branches/branch-1/products"));
 	}
 }

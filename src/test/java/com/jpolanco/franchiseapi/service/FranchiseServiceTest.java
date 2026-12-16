@@ -20,12 +20,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
+import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
+import com.jpolanco.franchiseapi.dto.response.ProductResponse;
 import com.jpolanco.franchiseapi.exception.DuplicateNameException;
 import com.jpolanco.franchiseapi.exception.ResourceNotFoundException;
 import com.jpolanco.franchiseapi.model.Branch;
 import com.jpolanco.franchiseapi.model.Franchise;
+import com.jpolanco.franchiseapi.model.Product;
 import com.jpolanco.franchiseapi.repository.FranchiseRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -114,6 +117,79 @@ class FranchiseServiceTest {
 						new CreateBranchRequest("Centro")))
 				.isInstanceOf(DuplicateNameException.class)
 				.hasMessageContaining("Centro");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void addProduct_persistsTrimmedNameAndReturnsResponse() {
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>());
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+		when(franchiseRepository.save(any(Franchise.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		ProductResponse response = franchiseService.addProduct(
+				"franchise-1",
+				"branch-1",
+				new CreateProductRequest("  Café  ", 10));
+
+		assertThat(response.getId()).isNotBlank();
+		assertThat(response.getName()).isEqualTo("Café");
+		assertThat(response.getStock()).isEqualTo(10);
+
+		ArgumentCaptor<Franchise> captor = ArgumentCaptor.forClass(Franchise.class);
+		verify(franchiseRepository).save(captor.capture());
+		assertThat(captor.getValue().getBranches().getFirst().getProducts()).hasSize(1);
+		assertThat(captor.getValue().getBranches().getFirst().getProducts().getFirst().getName())
+				.isEqualTo("Café");
+		assertThat(captor.getValue().getBranches().getFirst().getProducts().getFirst().getStock())
+				.isEqualTo(10);
+		assertThat(captor.getValue().getBranches().getFirst().getProducts().getFirst().getId())
+				.isEqualTo(response.getId());
+	}
+
+	@Test
+	void addProduct_WhenFranchiseMissing_ThrowsResourceNotFoundException() {
+		when(franchiseRepository.findById("missing")).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> franchiseService.addProduct(
+						"missing",
+						"branch-1",
+						new CreateProductRequest("Café", 10)))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void addProduct_WhenBranchMissing_ThrowsResourceNotFoundException() {
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>());
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		assertThatThrownBy(() -> franchiseService.addProduct(
+						"franchise-1",
+						"missing-branch",
+						new CreateProductRequest("Café", 10)))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing-branch");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void addProduct_WhenNameExists_ThrowsDuplicateNameException() {
+		Product existing = new Product("product-1", "Café", 5);
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>(List.of(existing)));
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		assertThatThrownBy(() -> franchiseService.addProduct(
+						"franchise-1",
+						"branch-1",
+						new CreateProductRequest("Café", 10)))
+				.isInstanceOf(DuplicateNameException.class)
+				.hasMessageContaining("Café");
 
 		verify(franchiseRepository, never()).save(any());
 	}

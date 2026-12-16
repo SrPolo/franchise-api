@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
+import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
@@ -65,6 +66,37 @@ public class FranchiseService {
 		franchiseRepository.save(franchise);
 
 		return toBranchResponse(branch);
+	}
+
+	public ProductResponse addProduct(String franchiseId, String branchId, CreateProductRequest request) {
+		Franchise franchise = franchiseRepository.findById(franchiseId)
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la franquicia con id '" + franchiseId + "'"));
+
+		Branch branch = franchise.getBranches().stream()
+				.filter(b -> b.getId().equals(branchId))
+				.findFirst()
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la sucursal con id '" + branchId + "'"));
+
+		String name = request.getName().trim();
+		boolean nameExists = branch.getProducts().stream()
+				.anyMatch(product -> product.getName().equals(name));
+
+		if (nameExists) {
+			throw new DuplicateNameException(
+					"Ya existe un producto con el nombre '" + name + "' en esta sucursal");
+		}
+
+		Product product = new Product();
+		product.setId(UUID.randomUUID().toString());
+		product.setName(name);
+		product.setStock(request.getStock());
+
+		branch.getProducts().add(product);
+		franchiseRepository.save(franchise);
+
+		return toProductResponse(product);
 	}
 
 	private FranchiseResponse toFranchiseResponse(Franchise franchise) {
