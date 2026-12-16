@@ -1,0 +1,61 @@
+package com.jpolanco.franchiseapi.service;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+
+import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
+import com.jpolanco.franchiseapi.dto.response.BranchResponse;
+import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
+import com.jpolanco.franchiseapi.dto.response.ProductResponse;
+import com.jpolanco.franchiseapi.exception.DuplicateNameException;
+import com.jpolanco.franchiseapi.model.Branch;
+import com.jpolanco.franchiseapi.model.Franchise;
+import com.jpolanco.franchiseapi.model.Product;
+import com.jpolanco.franchiseapi.repository.FranchiseRepository;
+
+@Service
+public class FranchiseService {
+
+	private final FranchiseRepository franchiseRepository;
+
+	public FranchiseService(FranchiseRepository franchiseRepository) {
+		this.franchiseRepository = franchiseRepository;
+	}
+
+	public FranchiseResponse createFranchise(CreateFranchiseRequest request) {
+		String name = request.getName().trim();
+
+		if (franchiseRepository.existsByName(name)) {
+			throw new DuplicateNameException("Ya existe una franquicia con el nombre '" + name + "'");
+		}
+
+		Franchise franchise = new Franchise();
+		franchise.setName(name);
+		franchise.setBranches(new ArrayList<>());
+
+		Franchise saved = franchiseRepository.save(franchise);
+		return toFranchiseResponse(saved);
+	}
+
+	private FranchiseResponse toFranchiseResponse(Franchise franchise) {
+		List<BranchResponse> branches = franchise.getBranches() == null
+				? List.of()
+				: franchise.getBranches().stream().map(this::toBranchResponse).toList();
+
+		return new FranchiseResponse(franchise.getId(), franchise.getName(), branches);
+	}
+
+	private BranchResponse toBranchResponse(Branch branch) {
+		List<ProductResponse> products = branch.getProducts() == null
+				? List.of()
+				: branch.getProducts().stream().map(this::toProductResponse).toList();
+
+		return new BranchResponse(branch.getId(), branch.getName(), products);
+	}
+
+	private ProductResponse toProductResponse(Product product) {
+		return new ProductResponse(product.getId(), product.getName(), product.getStock());
+	}
+}
