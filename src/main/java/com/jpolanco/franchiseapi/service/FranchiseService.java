@@ -2,14 +2,17 @@ package com.jpolanco.franchiseapi.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
+import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
 import com.jpolanco.franchiseapi.exception.DuplicateNameException;
+import com.jpolanco.franchiseapi.exception.ResourceNotFoundException;
 import com.jpolanco.franchiseapi.model.Branch;
 import com.jpolanco.franchiseapi.model.Franchise;
 import com.jpolanco.franchiseapi.model.Product;
@@ -37,6 +40,31 @@ public class FranchiseService {
 
 		Franchise saved = franchiseRepository.save(franchise);
 		return toFranchiseResponse(saved);
+	}
+
+	public BranchResponse addBranch(String franchiseId, CreateBranchRequest request) {
+		Franchise franchise = franchiseRepository.findById(franchiseId)
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la franquicia con id '" + franchiseId + "'"));
+
+		String name = request.getName().trim();
+		boolean nameExists = franchise.getBranches().stream()
+				.anyMatch(branch -> branch.getName().equals(name));
+
+		if (nameExists) {
+			throw new DuplicateNameException(
+					"Ya existe una sucursal con el nombre '" + name + "' en esta franquicia");
+		}
+
+		Branch branch = new Branch();
+		branch.setId(UUID.randomUUID().toString());
+		branch.setName(name);
+		branch.setProducts(new ArrayList<>());
+
+		franchise.getBranches().add(branch);
+		franchiseRepository.save(franchise);
+
+		return toBranchResponse(branch);
 	}
 
 	private FranchiseResponse toFranchiseResponse(Franchise franchise) {
