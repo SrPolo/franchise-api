@@ -70,7 +70,7 @@ Ejemplo en `.env.example`. Copia a `.env` solo si necesitas otra URI; `.env` no 
 Requisitos en el servidor: Docker, Compose v2 y, si Compose es reciente, Buildx ≥ 0.17.
 
 ```bash
-git clone URL_DE_TU_REPO
+git clone https://github.com/SrPolo/franchise-api
 cd franchise-api
 cp .env.example .env
 # Edita .env y pon la URI real de MongoDB
@@ -98,7 +98,9 @@ Base: `http://localhost:8080/api/franchises`
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
+| `GET` | `/api/franchises` | Listar franquicias (id, name, sucursales id+name) |
 | `POST` | `/api/franchises` | Crear franquicia |
+| `GET` | `/api/franchises/{franchiseId}/branches` | Listar sucursales con productos y stock |
 | `POST` | `/api/franchises/{franchiseId}/branches` | Agregar sucursal |
 | `POST` | `/api/franchises/{franchiseId}/branches/{branchId}/products` | Agregar producto |
 | `DELETE` | `/api/franchises/{franchiseId}/branches/{branchId}/products/{productId}` | Eliminar producto |
@@ -111,10 +113,16 @@ Base: `http://localhost:8080/api/franchises`
 ### Ejemplos con curl
 
 ```bash
+# Listar franquicias
+curl -s http://localhost:8080/api/franchises
+
 # Crear franquicia
 curl -s -X POST http://localhost:8080/api/franchises \
   -H "Content-Type: application/json" \
   -d "{\"name\":\"Polo Café\"}"
+
+# Listar sucursales de una franquicia (con productos y stock)
+curl -s http://localhost:8080/api/franchises/FRANCHISE_ID/branches
 
 # Agregar sucursal (reemplaza FRANCHISE_ID)
 curl -s -X POST http://localhost:8080/api/franchises/FRANCHISE_ID/branches \
@@ -159,5 +167,5 @@ Códigos habituales: `201` alta, `200` consulta/actualización, `204` borrado, `
 ## Pruebas
 
 ```bash
-mvn test
+./mvnw test
 ```

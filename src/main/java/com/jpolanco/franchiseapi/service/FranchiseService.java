@@ -15,7 +15,9 @@ import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
 import com.jpolanco.franchiseapi.dto.request.UpdateNameRequest;
 import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
+import com.jpolanco.franchiseapi.dto.response.BranchSummaryResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
+import com.jpolanco.franchiseapi.dto.response.FranchiseSummaryResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
 import com.jpolanco.franchiseapi.dto.response.TopStockProductResponse;
 import com.jpolanco.franchiseapi.exception.DuplicateNameException;
@@ -32,6 +34,26 @@ public class FranchiseService {
 
 	public FranchiseService(FranchiseRepository franchiseRepository) {
 		this.franchiseRepository = franchiseRepository;
+	}
+
+	public List<FranchiseSummaryResponse> listFranchises() {
+		return franchiseRepository.findAll().stream()
+				.map(this::toFranchiseSummaryResponse)
+				.toList();
+	}
+
+	public List<BranchResponse> listBranches(String franchiseId) {
+		Franchise franchise = franchiseRepository.findById(franchiseId)
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la franquicia con id '" + franchiseId + "'"));
+
+		if (franchise.getBranches() == null) {
+			return List.of();
+		}
+
+		return franchise.getBranches().stream()
+				.map(this::toBranchResponse)
+				.toList();
 	}
 
 	public FranchiseResponse createFranchise(CreateFranchiseRequest request) {
@@ -246,6 +268,16 @@ public class FranchiseService {
 			throw new DuplicateNameException(
 					"Ya existe un producto con el nombre '" + name + "' en esta sucursal");
 		}
+	}
+
+	private FranchiseSummaryResponse toFranchiseSummaryResponse(Franchise franchise) {
+		List<BranchSummaryResponse> branches = franchise.getBranches() == null
+				? List.of()
+				: franchise.getBranches().stream()
+						.map(branch -> new BranchSummaryResponse(branch.getId(), branch.getName()))
+						.toList();
+
+		return new FranchiseSummaryResponse(franchise.getId(), franchise.getName(), branches);
 	}
 
 	private FranchiseResponse toFranchiseResponse(Franchise franchise) {

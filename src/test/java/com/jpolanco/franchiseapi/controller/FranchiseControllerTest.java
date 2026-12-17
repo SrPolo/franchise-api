@@ -27,7 +27,9 @@ import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
 import com.jpolanco.franchiseapi.dto.request.UpdateNameRequest;
 import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
+import com.jpolanco.franchiseapi.dto.response.BranchSummaryResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
+import com.jpolanco.franchiseapi.dto.response.FranchiseSummaryResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
 import com.jpolanco.franchiseapi.dto.response.TopStockProductResponse;
 import com.jpolanco.franchiseapi.exception.DuplicateNameException;
@@ -42,6 +44,49 @@ class FranchiseControllerTest {
 
 	@MockitoBean
 	private FranchiseService franchiseService;
+
+	@Test
+	void listFranchises_ReturnsOk() throws Exception {
+		when(franchiseService.listFranchises()).thenReturn(List.of(
+				new FranchiseSummaryResponse(
+						"franchise-1",
+						"Nequi",
+						List.of(new BranchSummaryResponse("branch-1", "Centro")))));
+
+		mockMvc.perform(get("/api/franchises"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].id").value("franchise-1"))
+				.andExpect(jsonPath("$[0].name").value("Nequi"))
+				.andExpect(jsonPath("$[0].branches[0].id").value("branch-1"))
+				.andExpect(jsonPath("$[0].branches[0].name").value("Centro"))
+				.andExpect(jsonPath("$[0].branches[0].products").doesNotExist());
+	}
+
+	@Test
+	void listBranches_ReturnsOk() throws Exception {
+		when(franchiseService.listBranches("franchise-1")).thenReturn(List.of(
+				new BranchResponse(
+						"branch-1",
+						"Centro",
+						List.of(new ProductResponse("product-1", "Café", 40)))));
+
+		mockMvc.perform(get("/api/franchises/franchise-1/branches"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].id").value("branch-1"))
+				.andExpect(jsonPath("$[0].name").value("Centro"))
+				.andExpect(jsonPath("$[0].products[0].id").value("product-1"))
+				.andExpect(jsonPath("$[0].products[0].stock").value(40));
+	}
+
+	@Test
+	void listBranches_WhenFranchiseMissing_ReturnsNotFound() throws Exception {
+		when(franchiseService.listBranches("missing"))
+				.thenThrow(new ResourceNotFoundException("No se encontró la franquicia con id 'missing'"));
+
+		mockMvc.perform(get("/api/franchises/missing/branches"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404));
+	}
 
 	@Test
 	void createFranchise_ReturnsCreated() throws Exception {

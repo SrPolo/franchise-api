@@ -25,6 +25,7 @@ import com.jpolanco.franchiseapi.dto.request.UpdateNameRequest;
 import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
+import com.jpolanco.franchiseapi.dto.response.FranchiseSummaryResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
 import com.jpolanco.franchiseapi.dto.response.TopStockProductResponse;
 import com.jpolanco.franchiseapi.exception.DuplicateNameException;
@@ -42,6 +43,47 @@ class FranchiseServiceTest {
 
 	@InjectMocks
 	private FranchiseService franchiseService;
+
+	@Test
+	void listFranchises_ReturnsSummariesWithoutProducts() {
+		Branch branch = new Branch("branch-1", "Centro", List.of(new Product("product-1", "Café", 10)));
+		Franchise franchise = new Franchise("franchise-1", "Nequi", List.of(branch));
+		when(franchiseRepository.findAll()).thenReturn(List.of(franchise));
+
+		List<FranchiseSummaryResponse> response = franchiseService.listFranchises();
+
+		assertThat(response).hasSize(1);
+		assertThat(response.getFirst().getId()).isEqualTo("franchise-1");
+		assertThat(response.getFirst().getName()).isEqualTo("Nequi");
+		assertThat(response.getFirst().getBranches()).hasSize(1);
+		assertThat(response.getFirst().getBranches().getFirst().getId()).isEqualTo("branch-1");
+		assertThat(response.getFirst().getBranches().getFirst().getName()).isEqualTo("Centro");
+	}
+
+	@Test
+	void listBranches_ReturnsBranchesWithProducts() {
+		Product product = new Product("product-1", "Café", 40);
+		Branch branch = new Branch("branch-1", "Centro", List.of(product));
+		Franchise franchise = new Franchise("franchise-1", "Nequi", List.of(branch));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		List<BranchResponse> response = franchiseService.listBranches("franchise-1");
+
+		assertThat(response).hasSize(1);
+		assertThat(response.getFirst().getId()).isEqualTo("branch-1");
+		assertThat(response.getFirst().getName()).isEqualTo("Centro");
+		assertThat(response.getFirst().getProducts()).hasSize(1);
+		assertThat(response.getFirst().getProducts().getFirst().getStock()).isEqualTo(40);
+	}
+
+	@Test
+	void listBranches_WhenFranchiseMissing_ThrowsResourceNotFoundException() {
+		when(franchiseRepository.findById("missing")).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> franchiseService.listBranches("missing"))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing");
+	}
 
 	@Test
 	void createFranchise_persistsTrimmedNameAndReturnsResponse() {

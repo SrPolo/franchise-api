@@ -20,6 +20,7 @@ import com.jpolanco.franchiseapi.dto.request.UpdateNameRequest;
 import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
+import com.jpolanco.franchiseapi.dto.response.FranchiseSummaryResponse;
 import com.jpolanco.franchiseapi.dto.response.ProductResponse;
 import com.jpolanco.franchiseapi.dto.response.TopStockProductResponse;
 import com.jpolanco.franchiseapi.service.FranchiseService;
@@ -36,11 +37,21 @@ public class FranchiseController {
 		this.franchiseService = franchiseService;
 	}
 
+	@GetMapping
+	public ResponseEntity<List<FranchiseSummaryResponse>> listFranchises() {
+		return ResponseEntity.ok(franchiseService.listFranchises());
+	}
+
 	@PostMapping
 	public ResponseEntity<FranchiseResponse> createFranchise(
 			@Valid @RequestBody CreateFranchiseRequest request) {
 		FranchiseResponse response = franchiseService.createFranchise(request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(response);
+	}
+
+	@GetMapping("/{franchiseId}/branches")
+	public ResponseEntity<List<BranchResponse>> listBranches(@PathVariable String franchiseId) {
+		return ResponseEntity.ok(franchiseService.listBranches(franchiseId));
 	}
 
 	@PostMapping("/{franchiseId}/branches")
