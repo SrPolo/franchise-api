@@ -4,6 +4,24 @@ API REST en Spring Boot para administrar franquicias, sucursales y productos, co
 
 **Despliegue actual:** la instancia de demostración corre en **AWS EC2** con base de datos en **MongoDB Atlas**. El empaquetado Docker no está atado a ese proveedor: puedes desplegar la misma imagen en cualquier host con Docker y una URI de MongoDB.
 
+### Demo en la nube (para probar)
+
+Base URL (incluye el puerto **8080**):
+
+```text
+http://ec2-100-51-74-204.compute-1.amazonaws.com:8080
+```
+
+Ejemplo:
+
+```bash
+curl -s -X POST http://ec2-100-51-74-204.compute-1.amazonaws.com:8080/api/franchises \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"Polo Café\"}"
+```
+
+El resto de operaciones usa la misma base; ver [Endpoints](#endpoints) (cambia `localhost:8080` por esa URL).
+
 ## Requisitos
 
 - **Opción A (Maven):** Java 21, Maven 3.9+ y MongoDB escuchando en `localhost:27017`.
