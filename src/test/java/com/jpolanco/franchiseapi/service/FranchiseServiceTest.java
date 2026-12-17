@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
+import com.jpolanco.franchiseapi.dto.request.UpdateNameRequest;
 import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
@@ -315,6 +316,168 @@ class FranchiseServiceTest {
 						new UpdateStockRequest(25)))
 				.isInstanceOf(ResourceNotFoundException.class)
 				.hasMessageContaining("missing-product");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void updateFranchiseName_persistsTrimmedNameAndReturnsResponse() {
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>());
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+		when(franchiseRepository.existsByNameAndIdNot("Nequi Plus", "franchise-1")).thenReturn(false);
+		when(franchiseRepository.save(any(Franchise.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		FranchiseResponse response = franchiseService.updateFranchiseName(
+				"franchise-1",
+				new UpdateNameRequest("  Nequi Plus  "));
+
+		assertThat(response.getId()).isEqualTo("franchise-1");
+		assertThat(response.getName()).isEqualTo("Nequi Plus");
+		assertThat(response.getBranches()).isEmpty();
+
+		ArgumentCaptor<Franchise> captor = ArgumentCaptor.forClass(Franchise.class);
+		verify(franchiseRepository).save(captor.capture());
+		assertThat(captor.getValue().getName()).isEqualTo("Nequi Plus");
+	}
+
+	@Test
+	void updateFranchiseName_WhenFranchiseMissing_ThrowsResourceNotFoundException() {
+		when(franchiseRepository.findById("missing")).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> franchiseService.updateFranchiseName(
+						"missing",
+						new UpdateNameRequest("Nequi Plus")))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void updateFranchiseName_WhenNameExists_ThrowsDuplicateNameException() {
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>());
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+		when(franchiseRepository.existsByNameAndIdNot("Daviplata", "franchise-1")).thenReturn(true);
+
+		assertThatThrownBy(() -> franchiseService.updateFranchiseName(
+						"franchise-1",
+						new UpdateNameRequest("Daviplata")))
+				.isInstanceOf(DuplicateNameException.class)
+				.hasMessageContaining("Daviplata");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void updateBranchName_persistsTrimmedNameAndReturnsResponse() {
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>());
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+		when(franchiseRepository.save(any(Franchise.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		BranchResponse response = franchiseService.updateBranchName(
+				"franchise-1",
+				"branch-1",
+				new UpdateNameRequest("  Norte  "));
+
+		assertThat(response.getId()).isEqualTo("branch-1");
+		assertThat(response.getName()).isEqualTo("Norte");
+		assertThat(response.getProducts()).isEmpty();
+
+		ArgumentCaptor<Franchise> captor = ArgumentCaptor.forClass(Franchise.class);
+		verify(franchiseRepository).save(captor.capture());
+		assertThat(captor.getValue().getBranches().getFirst().getName()).isEqualTo("Norte");
+	}
+
+	@Test
+	void updateBranchName_WhenBranchMissing_ThrowsResourceNotFoundException() {
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>());
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		assertThatThrownBy(() -> franchiseService.updateBranchName(
+						"franchise-1",
+						"missing-branch",
+						new UpdateNameRequest("Norte")))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing-branch");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void updateBranchName_WhenNameExists_ThrowsDuplicateNameException() {
+		Branch centro = new Branch("branch-1", "Centro", new ArrayList<>());
+		Branch norte = new Branch("branch-2", "Norte", new ArrayList<>());
+		Franchise franchise = new Franchise(
+				"franchise-1", "Nequi", new ArrayList<>(List.of(centro, norte)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		assertThatThrownBy(() -> franchiseService.updateBranchName(
+						"franchise-1",
+						"branch-1",
+						new UpdateNameRequest("Norte")))
+				.isInstanceOf(DuplicateNameException.class)
+				.hasMessageContaining("Norte");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void updateProductName_persistsTrimmedNameAndReturnsResponse() {
+		Product product = new Product("product-1", "Café", 10);
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>(List.of(product)));
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+		when(franchiseRepository.save(any(Franchise.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		ProductResponse response = franchiseService.updateProductName(
+				"franchise-1",
+				"branch-1",
+				"product-1",
+				new UpdateNameRequest("  Capuchino  "));
+
+		assertThat(response.getId()).isEqualTo("product-1");
+		assertThat(response.getName()).isEqualTo("Capuchino");
+		assertThat(response.getStock()).isEqualTo(10);
+
+		ArgumentCaptor<Franchise> captor = ArgumentCaptor.forClass(Franchise.class);
+		verify(franchiseRepository).save(captor.capture());
+		assertThat(captor.getValue().getBranches().getFirst().getProducts().getFirst().getName())
+				.isEqualTo("Capuchino");
+	}
+
+	@Test
+	void updateProductName_WhenProductMissing_ThrowsResourceNotFoundException() {
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>());
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		assertThatThrownBy(() -> franchiseService.updateProductName(
+						"franchise-1",
+						"branch-1",
+						"missing-product",
+						new UpdateNameRequest("Capuchino")))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("missing-product");
+
+		verify(franchiseRepository, never()).save(any());
+	}
+
+	@Test
+	void updateProductName_WhenNameExists_ThrowsDuplicateNameException() {
+		Product cafe = new Product("product-1", "Café", 10);
+		Product te = new Product("product-2", "Té", 5);
+		Branch branch = new Branch("branch-1", "Centro", new ArrayList<>(List.of(cafe, te)));
+		Franchise franchise = new Franchise("franchise-1", "Nequi", new ArrayList<>(List.of(branch)));
+		when(franchiseRepository.findById("franchise-1")).thenReturn(Optional.of(franchise));
+
+		assertThatThrownBy(() -> franchiseService.updateProductName(
+						"franchise-1",
+						"branch-1",
+						"product-1",
+						new UpdateNameRequest("Té")))
+				.isInstanceOf(DuplicateNameException.class)
+				.hasMessageContaining("Té");
 
 		verify(franchiseRepository, never()).save(any());
 	}

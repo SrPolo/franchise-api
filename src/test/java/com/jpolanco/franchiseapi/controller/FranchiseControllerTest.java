@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
+import com.jpolanco.franchiseapi.dto.request.UpdateNameRequest;
 import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
@@ -343,5 +344,175 @@ class FranchiseControllerTest {
 				.andExpect(jsonPath("$.error").value("Not Found"))
 				.andExpect(jsonPath("$.message").value("No se encontró la franquicia con id 'missing'"))
 				.andExpect(jsonPath("$.path").value("/api/franchises/missing/top-stock-products"));
+	}
+
+	@Test
+	void updateFranchiseName_ReturnsOk() throws Exception {
+		when(franchiseService.updateFranchiseName(eq("franchise-1"), any(UpdateNameRequest.class)))
+				.thenReturn(new FranchiseResponse("franchise-1", "Nequi Plus", List.of()));
+
+		mockMvc.perform(patch("/api/franchises/franchise-1")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Nequi Plus" }
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value("franchise-1"))
+				.andExpect(jsonPath("$.name").value("Nequi Plus"))
+				.andExpect(jsonPath("$.branches").isArray())
+				.andExpect(jsonPath("$.branches").isEmpty());
+	}
+
+	@Test
+	void updateFranchiseName_WhenNameBlank_ReturnsBadRequest() throws Exception {
+		mockMvc.perform(patch("/api/franchises/franchise-1")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "   " }
+								"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.error").value("Bad Request"))
+				.andExpect(jsonPath("$.path").value("/api/franchises/franchise-1"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
+	}
+
+	@Test
+	void updateFranchiseName_WhenNameDuplicated_ReturnsConflict() throws Exception {
+		when(franchiseService.updateFranchiseName(eq("franchise-1"), any(UpdateNameRequest.class)))
+				.thenThrow(new DuplicateNameException("Ya existe una franquicia con el nombre 'Daviplata'"));
+
+		mockMvc.perform(patch("/api/franchises/franchise-1")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Daviplata" }
+								"""))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.error").value("Conflict"))
+				.andExpect(jsonPath("$.message").value("Ya existe una franquicia con el nombre 'Daviplata'"))
+				.andExpect(jsonPath("$.path").value("/api/franchises/franchise-1"));
+	}
+
+	@Test
+	void updateBranchName_ReturnsOk() throws Exception {
+		when(franchiseService.updateBranchName(
+						eq("franchise-1"), eq("branch-1"), any(UpdateNameRequest.class)))
+				.thenReturn(new BranchResponse("branch-1", "Norte", List.of()));
+
+		mockMvc.perform(patch("/api/franchises/franchise-1/branches/branch-1")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Norte" }
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value("branch-1"))
+				.andExpect(jsonPath("$.name").value("Norte"))
+				.andExpect(jsonPath("$.products").isArray())
+				.andExpect(jsonPath("$.products").isEmpty());
+	}
+
+	@Test
+	void updateBranchName_WhenBranchMissing_ReturnsNotFound() throws Exception {
+		when(franchiseService.updateBranchName(
+						eq("franchise-1"), eq("missing"), any(UpdateNameRequest.class)))
+				.thenThrow(new ResourceNotFoundException("No se encontró la sucursal con id 'missing'"));
+
+		mockMvc.perform(patch("/api/franchises/franchise-1/branches/missing")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Norte" }
+								"""))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404))
+				.andExpect(jsonPath("$.error").value("Not Found"))
+				.andExpect(jsonPath("$.message").value("No se encontró la sucursal con id 'missing'"))
+				.andExpect(jsonPath("$.path").value("/api/franchises/franchise-1/branches/missing"));
+	}
+
+	@Test
+	void updateBranchName_WhenNameDuplicated_ReturnsConflict() throws Exception {
+		when(franchiseService.updateBranchName(
+						eq("franchise-1"), eq("branch-1"), any(UpdateNameRequest.class)))
+				.thenThrow(new DuplicateNameException(
+						"Ya existe una sucursal con el nombre 'Norte' en esta franquicia"));
+
+		mockMvc.perform(patch("/api/franchises/franchise-1/branches/branch-1")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Norte" }
+								"""))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.error").value("Conflict"))
+				.andExpect(jsonPath("$.message")
+						.value("Ya existe una sucursal con el nombre 'Norte' en esta franquicia"))
+				.andExpect(jsonPath("$.path").value("/api/franchises/franchise-1/branches/branch-1"));
+	}
+
+	@Test
+	void updateProductName_ReturnsOk() throws Exception {
+		when(franchiseService.updateProductName(
+						eq("franchise-1"),
+						eq("branch-1"),
+						eq("product-1"),
+						any(UpdateNameRequest.class)))
+				.thenReturn(new ProductResponse("product-1", "Capuchino", 10));
+
+		mockMvc.perform(patch("/api/franchises/franchise-1/branches/branch-1/products/product-1")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Capuchino" }
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value("product-1"))
+				.andExpect(jsonPath("$.name").value("Capuchino"))
+				.andExpect(jsonPath("$.stock").value(10));
+	}
+
+	@Test
+	void updateProductName_WhenProductMissing_ReturnsNotFound() throws Exception {
+		when(franchiseService.updateProductName(
+						eq("franchise-1"),
+						eq("branch-1"),
+						eq("missing"),
+						any(UpdateNameRequest.class)))
+				.thenThrow(new ResourceNotFoundException("No se encontró el producto con id 'missing'"));
+
+		mockMvc.perform(patch("/api/franchises/franchise-1/branches/branch-1/products/missing")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Capuchino" }
+								"""))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404))
+				.andExpect(jsonPath("$.error").value("Not Found"))
+				.andExpect(jsonPath("$.message").value("No se encontró el producto con id 'missing'"))
+				.andExpect(jsonPath("$.path")
+						.value("/api/franchises/franchise-1/branches/branch-1/products/missing"));
+	}
+
+	@Test
+	void updateProductName_WhenNameDuplicated_ReturnsConflict() throws Exception {
+		when(franchiseService.updateProductName(
+						eq("franchise-1"),
+						eq("branch-1"),
+						eq("product-1"),
+						any(UpdateNameRequest.class)))
+				.thenThrow(new DuplicateNameException(
+						"Ya existe un producto con el nombre 'Té' en esta sucursal"));
+
+		mockMvc.perform(patch("/api/franchises/franchise-1/branches/branch-1/products/product-1")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Té" }
+								"""))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.error").value("Conflict"))
+				.andExpect(jsonPath("$.message")
+						.value("Ya existe un producto con el nombre 'Té' en esta sucursal"))
+				.andExpect(jsonPath("$.path")
+						.value("/api/franchises/franchise-1/branches/branch-1/products/product-1"));
 	}
 }

@@ -3,6 +3,7 @@ package com.jpolanco.franchiseapi.service;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
+import com.jpolanco.franchiseapi.dto.request.UpdateNameRequest;
 import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
@@ -53,13 +55,7 @@ public class FranchiseService {
 						"No se encontró la franquicia con id '" + franchiseId + "'"));
 
 		String name = request.getName().trim();
-		boolean nameExists = franchise.getBranches().stream()
-				.anyMatch(branch -> branch.getName().equals(name));
-
-		if (nameExists) {
-			throw new DuplicateNameException(
-					"Ya existe una sucursal con el nombre '" + name + "' en esta franquicia");
-		}
+		ensureBranchNameAvailable(franchise, name, null);
 
 		Branch branch = new Branch();
 		branch.setId(UUID.randomUUID().toString());
@@ -84,13 +80,7 @@ public class FranchiseService {
 						"No se encontró la sucursal con id '" + branchId + "'"));
 
 		String name = request.getName().trim();
-		boolean nameExists = branch.getProducts().stream()
-				.anyMatch(product -> product.getName().equals(name));
-
-		if (nameExists) {
-			throw new DuplicateNameException(
-					"Ya existe un producto con el nombre '" + name + "' en esta sucursal");
-		}
+		ensureProductNameAvailable(branch, name, null);
 
 		Product product = new Product();
 		product.setId(UUID.randomUUID().toString());
@@ -147,6 +137,68 @@ public class FranchiseService {
 		return toProductResponse(product);
 	}
 
+	public FranchiseResponse updateFranchiseName(String franchiseId, UpdateNameRequest request) {
+		Franchise franchise = franchiseRepository.findById(franchiseId)
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la franquicia con id '" + franchiseId + "'"));
+
+		String name = request.getName().trim();
+		if (franchiseRepository.existsByNameAndIdNot(name, franchiseId)) {
+			throw new DuplicateNameException("Ya existe una franquicia con el nombre '" + name + "'");
+		}
+
+		franchise.setName(name);
+		Franchise saved = franchiseRepository.save(franchise);
+		return toFranchiseResponse(saved);
+	}
+
+	public BranchResponse updateBranchName(String franchiseId, String branchId, UpdateNameRequest request) {
+		Franchise franchise = franchiseRepository.findById(franchiseId)
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la franquicia con id '" + franchiseId + "'"));
+
+		Branch branch = franchise.getBranches().stream()
+				.filter(b -> b.getId().equals(branchId))
+				.findFirst()
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la sucursal con id '" + branchId + "'"));
+
+		String name = request.getName().trim();
+		ensureBranchNameAvailable(franchise, name, branchId);
+
+		branch.setName(name);
+		franchiseRepository.save(franchise);
+
+		return toBranchResponse(branch);
+	}
+
+	public ProductResponse updateProductName(
+			String franchiseId, String branchId, String productId, UpdateNameRequest request) {
+		Franchise franchise = franchiseRepository.findById(franchiseId)
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la franquicia con id '" + franchiseId + "'"));
+
+		Branch branch = franchise.getBranches().stream()
+				.filter(b -> b.getId().equals(branchId))
+				.findFirst()
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró la sucursal con id '" + branchId + "'"));
+
+		Product product = branch.getProducts().stream()
+				.filter(p -> p.getId().equals(productId))
+				.findFirst()
+				.orElseThrow(() -> new ResourceNotFoundException(
+						"No se encontró el producto con id '" + productId + "'"));
+
+		String name = request.getName().trim();
+		ensureProductNameAvailable(branch, name, productId);
+
+		product.setName(name);
+		franchiseRepository.save(franchise);
+
+		return toProductResponse(product);
+	}
+
 	public List<TopStockProductResponse> getTopStockProducts(String franchiseId) {
 		Franchise franchise = franchiseRepository.findById(franchiseId)
 				.orElseThrow(() -> new ResourceNotFoundException(
@@ -172,6 +224,28 @@ public class FranchiseService {
 							.stream();
 				})
 				.toList();
+	}
+
+	private void ensureBranchNameAvailable(Franchise franchise, String name, String excludeBranchId) {
+		boolean nameExists = franchise.getBranches().stream()
+				.anyMatch(branch -> !Objects.equals(branch.getId(), excludeBranchId)
+						&& branch.getName().equals(name));
+
+		if (nameExists) {
+			throw new DuplicateNameException(
+					"Ya existe una sucursal con el nombre '" + name + "' en esta franquicia");
+		}
+	}
+
+	private void ensureProductNameAvailable(Branch branch, String name, String excludeProductId) {
+		boolean nameExists = branch.getProducts().stream()
+				.anyMatch(product -> !Objects.equals(product.getId(), excludeProductId)
+						&& product.getName().equals(name));
+
+		if (nameExists) {
+			throw new DuplicateNameException(
+					"Ya existe un producto con el nombre '" + name + "' en esta sucursal");
+		}
 	}
 
 	private FranchiseResponse toFranchiseResponse(Franchise franchise) {

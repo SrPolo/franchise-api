@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.jpolanco.franchiseapi.dto.request.CreateBranchRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateFranchiseRequest;
 import com.jpolanco.franchiseapi.dto.request.CreateProductRequest;
+import com.jpolanco.franchiseapi.dto.request.UpdateNameRequest;
 import com.jpolanco.franchiseapi.dto.request.UpdateStockRequest;
 import com.jpolanco.franchiseapi.dto.response.BranchResponse;
 import com.jpolanco.franchiseapi.dto.response.FranchiseResponse;
@@ -82,6 +83,34 @@ public class FranchiseController {
 	public ResponseEntity<List<TopStockProductResponse>> getTopStockProducts(
 			@PathVariable String franchiseId) {
 		List<TopStockProductResponse> response = franchiseService.getTopStockProducts(franchiseId);
+		return ResponseEntity.ok(response);
+	}
+
+	@PatchMapping("/{franchiseId}")
+	public ResponseEntity<FranchiseResponse> updateFranchiseName(
+			@PathVariable String franchiseId,
+			@Valid @RequestBody UpdateNameRequest request) {
+		FranchiseResponse response = franchiseService.updateFranchiseName(franchiseId, request);
+		return ResponseEntity.ok(response);
+	}
+
+	@PatchMapping("/{franchiseId}/branches/{branchId}")
+	public ResponseEntity<BranchResponse> updateBranchName(
+			@PathVariable String franchiseId,
+			@PathVariable String branchId,
+			@Valid @RequestBody UpdateNameRequest request) {
+		BranchResponse response = franchiseService.updateBranchName(franchiseId, branchId, request);
+		return ResponseEntity.ok(response);
+	}
+
+	@PatchMapping("/{franchiseId}/branches/{branchId}/products/{productId}")
+	public ResponseEntity<ProductResponse> updateProductName(
+			@PathVariable String franchiseId,
+			@PathVariable String branchId,
+			@PathVariable String productId,
+			@Valid @RequestBody UpdateNameRequest request) {
+		ProductResponse response = franchiseService.updateProductName(
+				franchiseId, branchId, productId, request);
 		return ResponseEntity.ok(response);
 	}
 }
